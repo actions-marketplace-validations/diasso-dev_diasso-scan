@@ -27,6 +27,8 @@ type fileScan struct {
 	// where a host counts as sent (decideSendable)
 	jsonFile, canSend, jsonBase, camundaREST, locale bool
 
+	n8nLines map[int]bool // n8n workflow export: the lines where the line rules still read model ids (n8nNodes)
+
 	section string // pyproject.toml: only dependency tables/arrays count
 	inDeps  bool
 
@@ -47,10 +49,12 @@ type fileScan struct {
 
 	// names bound in the file (readSDKNames)
 	sdk                                          map[string]string // names this file imports from a vendor SDK
+	traces                                       traces
 	carrierAs                                    map[string]string // alias -> the OpenAI / Anthropic client class it names (OpenAI as _VertexOpenAI)
 	carrierAsRe                                  *regexp.Regexp
 	cloudAs                                      map[string]string   // alias -> cloud: AzureOpenAI as OpenAI
 	modBase                                      string              // the legacy openai module's address, set in this file
+	liveKit                                      map[string]bool     // names bound to LiveKit's OpenAI plugin
 	own                                          map[string]bool     // class names this file imports from the repo's own code
 	params                                       map[string][]string // positional parameters of the callees this file defines
 	localIDs                                     map[string]bool     // vector DBs built only as a local store in this file (Z1)
@@ -58,13 +62,13 @@ type fileScan struct {
 	sdkCallRe, sdkDecoRe, sdkFactoryRe, sdkRefRe *regexp.Regexp
 
 	// the rules worth trying in this file, and answers worked out once (pickRules)
-	fileVC                                                                      []vendorCall
-	fileSig                                                                     []int
-	fileGC                                                                      []genericCall
-	libs                                                                        libClients
-	hasCloudClient, goOpenAIBedrock, azureOther, azureOpen, storesSet, aiOpenAI func() bool
-	envLines                                                                    func() []string
-	goFileCloud, goFileBase                                                     func() string
+	fileVC                                                                                []vendorCall
+	fileSig                                                                               []int
+	fileGC                                                                                []genericCall
+	libs                                                                                  libClients
+	hasCloudClient, goOpenAIBedrock, azureOther, azureOpen, storesSet, aiOpenAI, goShared func() bool
+	envLines                                                                              func() []string
+	goFileCloud, goFileBase                                                               func() string
 }
 
 // scanFile returns the file's findings; cut reports that maxPerFile was hit.
@@ -79,6 +83,7 @@ func scanFile(ctx context.Context, rel, kind string, raw []string) (out []Findin
 	s.readSDKNames()
 	s.configKeys()
 	s.pickRules()
+	s.n8nNodes()
 	for i, line := range s.lines {
 		if i%256 == 0 && ctx.Err() != nil {
 			return nil, false // the scan was cancelled: ScanContext drops everything
@@ -271,6 +276,9 @@ func (s *fileScan) readSDKNames() {
 		s.sdk = sdkNames(s.kind, s.bind)
 		s.carrierAs, s.carrierAsRe = carrierAliases(s.kind, s.bind, s.sdk)
 		s.cloudAs = cloudAliases(s.kind, s.bind, s.sdk)
+		if s.kind == "py" {
+			s.liveKit = liveKitNames(s.bind)
+		}
 		if s.kind == "py" && s.sdk["openai"] == "openai" {
 			s.modBase = moduleBase(s.lines)
 		}
@@ -346,6 +354,7 @@ func (s *fileScan) pickRules() {
 	}
 	s.hasCloudClient, s.goOpenAIBedrock = inFile(cloudClientRe), inFile(goOpenAIBedrockRe)
 	s.azureOther, s.azureOpen = inFile(azureOtherRe), inFile(azureOpenRe)
+	s.goShared = inFile(goSharedRe)
 	s.storesSet, s.aiOpenAI = inFile(storeSetRe), sync.OnceValue(func() bool { return aiSDKOpenAI(s.lines) })
 	s.envLines = sync.OnceValue(func() (out []string) {
 		for _, l := range s.lines {

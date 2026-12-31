@@ -216,13 +216,13 @@ var (
 	hostFnRe = regexp.MustCompile(`^[a-z][\w$]*(?:Host|Url|URL)$`)
 	fmtFnRe  = regexp.MustCompile(`^(?:Sprintf|format|join|urljoin|url_join|resolve|encodeURI|String|str|Join|URL)$`)
 	// assignRe: the text before a value assigns it to a plain name.
-	assignRe   = regexp.MustCompile(`(?:^|[\n;])\s*(?:(?:export|const|let|var|static|readonly|private|public|protected|final|declare)\s+)*(?:[\w$]+\.)?([A-Za-z_$][\w$]*)\s*(?::\s*[\w\[\]., |<>]+?)?\s*(?::=|=)\s*` + valueDefault + `$`)
+	assignRe   = regexp.MustCompile(`(?:^|[\n;])\s*(?:(?:export|const|let|var|static|readonly|private|public|protected|internal|final|declare|val|String|UR[IL]|Uri)\s+)*(?:[\w$]+\.)?([A-Za-z_$][\w$]*)\s*(?::\s*[\w\[\]., |<>&']+?)?\s*(?::=|=)\s*` + valueDefault + `$`)
 	callNameRe = regexp.MustCompile(`((?:[\w$]+(?:\(\))?\.)*)([\w$]+)\s*$`) // httpx.AsyncClient().get( keeps its receiver (run 10 AA2)
 	// reqFnRe: calls whose URL argument is requested or becomes a client's
 	// address. reqVerbRe needs an HTTP-client receiver (requests.post, axios.get,
 	// http.Post, self.session.get), so dict.get(k, url) is not a request.
 	// reqFnRe: request functions, incl. verb-named JSON/HTTP/API helpers (`_post_search_json(url, ...)`, `getJSON(url)`; nanobot, run 10 AA2).
-	reqFnRe   = regexp.MustCompile(`^(?:\w*(?:[fF]etch|[rR]equest)\w*|sign|axios|got|ky|urlopen|urlretrieve|curl_init|wp_(?:safe_)?remote_(?:post|get|request|head)|WebSocket|connectOverCDP|connect_over_cdp|EventSource|Dial|create_connection|With(?:BaseURL|Endpoint)|\w*(?:Api|API)Endpoint|_*(?:post|get|put|patch)(?:_\w*|[A-Z]\w*)?(?:[jJ]son|JSON|[hH]ttp|HTTP|[aA]pi|API)\w*|set(?:BaseURL|BaseUrl|Endpoint)|\w*Client\w*)$`)
+	reqFnRe   = regexp.MustCompile(`^(?:\w*(?:[fF]etch|[rR]equest)\w*|sign|axios|got|ky|urlopen|urlretrieve|curl_init|file_get_contents|wp_(?:safe_)?remote_(?:post|get|request|head)|WebSocket|connectOverCDP|connect_over_cdp|EventSource|Dial|create_connection|With(?:BaseURL|Endpoint)|\w*(?:Api|API)Endpoint|_*(?:post|get|put|patch)(?:_\w*|[A-Z]\w*)?(?:[jJ]son|JSON|[hH]ttp|HTTP|[aA]pi|API)\w*|set(?:BaseURL|BaseUrl|Endpoint)|\w*Client\w*)$`)
 	reqVerbRe = regexp.MustCompile(`^(?:get|post|put|patch|delete|head|request|stream|send|ws_connect|post_form|get_response|Get|Post|PostForm|Put|Patch|Delete|Head)$`)
 	reqRecvRe = regexp.MustCompile(`(?i)^(?:requests|httpx|axios|aiohttp|urllib3|session|\w+_?session|\w*client|http|https|got|ky|superagent|needle|request|\$http|resty|req|httparty|faraday|typhoeus|excon|reqwest|ureq|conn|connection)$`)
 	// aiModRe: an imported module named for AI (a LangChain tool, a local
@@ -255,7 +255,7 @@ func codeValue(kind, line string, col int, lit string) bool {
 		return false
 	}
 	pre := strings.TrimRight(valuePrefix(line, col), " \t")
-	if pre != "" && !strings.ContainsRune("=:(,[{?|", rune(pre[len(pre)-1])) { // | : a default after || (#67)
+	if pre != "" && !strings.ContainsRune("=:(,[{?|", rune(pre[len(pre)-1])) && !flurlRe.MatchString(line[col:]) { // | : a default after || (#67)
 		return false
 	}
 	end := col + len(lit) + 2
@@ -280,7 +280,8 @@ func sentAt(lines []string, i int, line string, col int, loose bool) bool {
 	if inLiteral(pre) { // 'LLM_DEEPSEEK_BASE_URL=https://...' in a help-text string: the "key" is text (report-50)
 		return false
 	}
-	return sentPre(settingDefault(ctxPrefix(lines, i, pre)), loose)
+	pre = jvmURIRe.ReplaceAllString(pre, "")
+	return jvmSent(lines, i, line, col, pre) || csAddrRe.MatchString(pre) || flurlRe.MatchString(line[col:]) || sentPre(settingDefault(ctxPrefix(lines, i, pre)), loose)
 }
 
 // settingDefaultRe: a value that is a settings field's default: pydantic
@@ -497,9 +498,9 @@ func sentPre(pre string, loose bool) bool {
 
 // assignedName: the value at col of line i is assigned to a plain name ("" if not).
 func assignedName(lines []string, i int, line string, col int) string {
-	pre := urlCtorRe.ReplaceAllString(ctxPrefix(lines, i, valuePrefix(line, col)), "") // const u = new URL("...")
-	pre = parenDefaultRe.ReplaceAllString(pre, "$1 $2")                                // const h = (cfg.host || "api.elevenlabs.io").trim()
-	pre = fmtMacroRe.ReplaceAllString(pre, "")                                         // let host = format!("bedrock-runtime.{region}...")
+	pre := urlCtorRe.ReplaceAllString(ctxPrefix(lines, i, jvmURIRe.ReplaceAllString(valuePrefix(line, col), "")), "") // const u = new URL("...")
+	pre = parenDefaultRe.ReplaceAllString(pre, "$1 $2")                                                               // const h = (cfg.host || "api.elevenlabs.io").trim()
+	pre = fmtMacroRe.ReplaceAllString(pre, "")                                                                        // let host = format!("bedrock-runtime.{region}...")
 	if m := assignRe.FindStringSubmatch(pre); m != nil {
 		return m[1]
 	}

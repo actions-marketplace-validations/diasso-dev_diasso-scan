@@ -46,6 +46,10 @@ func (l *lineScan) sdkCall(id string, m []int) {
 	chain := l.line[m[2]:m[5]]
 	c := sdkUse{id: id, root: l.line[m[2]:m[3]], chain: chain, last: chain[strings.LastIndexByte(chain, '.')+1:],
 		pre: l.line[:m[0]], args: window(l.lines, l.i, m[1]-1)}
+	if l.liveKit[c.root] {
+		l.liveKitCall(c)
+		return
+	}
 	if l.sdkHelper(c) || l.sdkCloud(c) || l.sdkModuleBase(c) || l.sdkElsewhere(c) {
 		return
 	}

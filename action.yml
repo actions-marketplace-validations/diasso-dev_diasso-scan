@@ -11,13 +11,13 @@ inputs:
     description: "Directory the reports are written to. Default: $RUNNER_TEMP/diasso-scan (outside the checkout, so a committed symlink cannot redirect it)."
     default: ""
   previous:
-    description: "Optional repo path of a committed ai-subprocessors.json baseline. On pull requests it is read from the BASE branch, so a PR cannot update the baseline to hide the vendor it adds."
+    description: "Optional repo path of a committed ai-subprocessors.json baseline. On pull requests it is read from the BASE branch, so a PR cannot update the baseline to hide the vendor it adds. Without a baseline, `fail-on-added` and `comment` compare with a scan of the base branch."
     default: ""
   fail-on-added:
-    description: "With `previous`, fail the job when a new AI subprocessor appears (change-notice gate)."
+    description: "Fail a pull request that adds an AI subprocessor (change-notice gate)."
     default: "false"
   require-baseline:
-    description: "With `previous`, fail the job when the baseline file does not exist yet (instead of treating the run as the first one)."
+    description: "With `previous`, fail the job when the baseline file does not exist yet (instead of scanning the base branch)."
     default: "false"
   artifact-name:
     description: "Name of the uploaded artifact."
@@ -26,7 +26,7 @@ inputs:
     description: "Also write ai-bom.cdx.json, a CycloneDX 1.6 AI-BOM, into the reports and the artifact."
     default: "false"
   comment:
-    description: "With `previous`, on pull requests: post one PR comment that lists the AI vendors the PR adds, with file:line, and edit it on later pushes. Needs `pull-requests: write`. A fork PR gets a read-only token, so there it just warns."
+    description: "On pull requests: post one PR comment that lists the AI vendors the PR adds, with file:line, and edit it on later pushes. Needs `pull-requests: write`. A fork PR gets a read-only token, so there it just warns."
     default: "false"
   drata-token:
     description: "Drata API key, from a repository secret. When set, the Action sends the scan results to a Drata Custom Connection after the scan (Drata Advanced or Enterprise plan; see docs/drata.md). This is the only network call the scanner makes, and only when this input is set."
@@ -68,6 +68,7 @@ runs:
         IN_FAIL: ${{ inputs.fail-on-added }}
         IN_REQUIRE: ${{ inputs.require-baseline }}
         IN_CDX: ${{ inputs.cyclonedx }}
+        IN_COMMENT: ${{ inputs.comment }}
         GH_TOKEN: ${{ github.token }}
       run: |
         out="${IN_OUT:-$RUNNER_TEMP/diasso-scan}"
@@ -114,8 +115,46 @@ runs:
             echo "::error::No baseline $IN_PREV on the base branch, and require-baseline is set."
             exit 1
           fi
-          if [ -z "$prev" ]; then
-            echo "::notice::No baseline $IN_PREV yet: first run, nothing to compare. Commit ai-subprocessors.json to start the change log."
+        fi
+        # No baseline on a pull request: scan the base branch the same way and compare with that.
+        # It is fetched into a clone of its own, so the checkout and its history stay as they are.
+        scan_base() {
+          local srv="${GITHUB_SERVER_URL:-https://github.com}" sub="$IN_PATH" w mods
+          if [ ! -e "$GITHUB_WORKSPACE/.git" ]; then why="the workspace is not the repository's checkout"; return 1; fi
+          # A fetched submodule's code would count as added: the clone has none. "-" = not fetched, missing on both sides.
+          if [ -s "$GITHUB_WORKSPACE/.gitmodules" ]; then
+            mods="$(git -c safe.directory="$GITHUB_WORKSPACE" -C "$GITHUB_WORKSPACE" submodule status 2>/dev/null)" || { why="git could not read the submodules"; return 1; }
+            if printf '%s\n' "$mods" | grep -q '^[^-]'; then why="the job checks out submodules"; return 1; fi
+          fi
+          sub="${sub#"$GITHUB_WORKSPACE"}"
+          case "/$sub/" in */../*) why="path leaves the repository"; return 1 ;; esac
+          rm -rf "$RUNNER_TEMP/diasso-base"
+          w="$RUNNER_TEMP/diasso-base/$(basename "$GITHUB_WORKSPACE")"
+          mkdir -p "$w"
+          why="could not fetch it (the job needs contents: read)"
+          (
+            # The token goes in by environment, never on a command line.
+            export GIT_TERMINAL_PROMPT=0 GIT_LFS_SKIP_SMUDGE=1 GIT_CONFIG_COUNT=2
+            export GIT_CONFIG_KEY_0="http.$srv/.extraheader" GIT_CONFIG_KEY_1=core.hooksPath GIT_CONFIG_VALUE_1=/dev/null
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "${GH_TOKEN:-}" | base64 | tr -d '\n')"
+            export GIT_CONFIG_VALUE_0
+            git init -q "$w" 2> /dev/null && git -C "$w" fetch -q --no-tags --depth=1 "$srv/$GITHUB_REPOSITORY" "refs/heads/$GITHUB_BASE_REF" &&
+              git -C "$w" checkout -q FETCH_HEAD
+          ) || return 1
+          mkdir -p "$w/$sub" # a folder the pull request adds
+          why="the scan of it failed"
+          "$RUNNER_TEMP/diasso-scan-cli" --out "$RUNNER_TEMP/diasso-base/out" --repo "${args[3]}" -- "$w/$sub" > /dev/null || return 1
+          [ -f "$RUNNER_TEMP/diasso-base/out/ai-subprocessors.json" ]
+        }
+        if [ -z "$prev" ] && [ -n "$IN_PREV$( [ "$IN_FAIL" = true ] || [ "${IN_COMMENT:-}" = true ] && echo y )" ]; then
+          if [ -z "${GITHUB_BASE_REF:-}" ]; then
+            echo "::notice::Not a pull request and no baseline, so nothing to compare."
+          elif scan_base; then
+            prev="$RUNNER_TEMP/diasso-base/out/ai-subprocessors.json"
+            echo "No baseline file, so this is compared with a scan of $GITHUB_BASE_REF."
+            echo "base-scan=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Nothing was compared: no baseline file, and $GITHUB_BASE_REF was not scanned because $why. Commit ai-subprocessors.json as the baseline (input previous)."
           fi
         fi
         if [ -n "$prev" ]; then args+=(--diff "$prev"); fi
@@ -165,6 +204,7 @@ runs:
       shell: bash
       env:
         IN_PREV: ${{ inputs.previous }}
+        BASE_SCAN: ${{ steps.inv.outputs.base-scan }}
         OUT_DIR: ${{ steps.inv.outputs.out }}
         GH_TOKEN: ${{ github.token }}
       run: |
@@ -173,7 +213,7 @@ runs:
         ev="${GITHUB_EVENT_PATH:-/dev/null}"
         pr="$(jq -r '.pull_request.number // empty' "$ev" 2>/dev/null)" || pr=""
         if [ -z "$pr" ]; then echo "::notice::comment: not a pull request, no PR comment."; exit 0; fi
-        if [ -z "$IN_PREV" ]; then echo "::warning::comment needs the previous input (a baseline to compare with); no PR comment."; exit 0; fi
+        if [ "${BASE_SCAN:-}" = "true" ]; then IN_PREV=""; elif [ -z "$IN_PREV" ]; then echo "::warning::comment: nothing to compare with, no PR comment."; exit 0; fi
         head="$(jq -r '.pull_request.head.sha // empty' "$ev" | cut -c1-7)"
         marker='<!-- diasso-scan -->'
         # File paths come from the PR: no backticks or control characters in the comment.
@@ -190,8 +230,8 @@ runs:
                 + (if ($ev | length) > 5 then ", and \(($ev | length) - 5) more" else "" end)
             ] as $lines
           | "\($m)\n### Diasso Scan: this PR adds \($a | length) AI vendor\(if ($a | length) > 1 then "s" else "" end)\n\n"
-            + "Compared with `\($prev)` on `\($base)`:\n\n" + ($lines | join("\n")) + "\n\n"
-            + "If you tell customers about new subprocessors, send that notice before this ships. After merging, update `\($prev)` too.\n\n"
+            + "Compared with \(if $prev == "" then "" else "`\($prev)` on " end)`\($base)`:\n\n" + ($lines | join("\n")) + "\n\n"
+            + "If you tell customers about new subprocessors, send that notice before this ships.\(if $prev == "" then "" else " After merging, update `\($prev)` too." end)\n\n"
             + "<sub>Commit \($head). This comment is edited on each push.</sub>"
         ' < "$RUNNER_TEMP/diasso-scan.txt")"
         api="repos/$GITHUB_REPOSITORY/issues"
@@ -201,7 +241,7 @@ runs:
         if [ -z "$body" ]; then
           # Nothing new: post nothing, but fix an earlier comment so it isn't stale.
           [ -n "$id" ] || exit 0
-          body="$(printf '%s\n### Diasso Scan: no new AI vendors\n\nAs of commit %s this PR adds no AI vendor beyond `%s` on `%s`.' "$marker" "$head" "$IN_PREV" "${GITHUB_BASE_REF:-the base branch}")"
+          body="$(printf '%s\n### Diasso Scan: no new AI vendors\n\nAs of commit %s this PR adds no AI vendor beyond %s`%s`.' "$marker" "$head" "${IN_PREV:+\`$IN_PREV\` on }" "${GITHUB_BASE_REF:-the base branch}")"
         fi
         if [ -n "$id" ]; then
           gh api -X PATCH "$api/comments/$id" -f body="$body" > /dev/null 2> "$RUNNER_TEMP/gh-comment.err" || warn update

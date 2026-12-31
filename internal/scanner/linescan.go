@@ -54,6 +54,7 @@ func (s *fileScan) scanLine(i int, line string) {
 	l.signals()
 	l.promptFields()
 	l.stringLiterals()
+	l.goModels()
 	l.vendorCalls()
 	l.azurePath()
 	l.piAI()

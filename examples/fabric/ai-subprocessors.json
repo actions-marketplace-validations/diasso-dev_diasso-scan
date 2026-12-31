@@ -10,8 +10,8 @@
   "truncated": [
     "scripts/pattern_descriptions/pattern_extracts.json: skipped, data file larger than 256 KB"
   ],
-  "tool_version": "v0.5.39",
-  "rules_version": 44,
+  "tool_version": "v0.5.43",
+  "rules_version": 48,
   "providers": [
     {
       "id": "aimlapi",
@@ -154,6 +154,33 @@
           "replacement": "claude-sonnet-5-6",
           "source": "https://platform.claude.com/docs/en/about-claude/model-deprecations",
           "text": "Anthropic stopped serving claude-sonnet-4-5 on the Claude API on 2026-11-30. Anthropic names claude-sonnet-5-6 as the replacement. Source: https://platform.claude.com/docs/en/about-claude/model-deprecations (read 2026-12-30)."
+        },
+        {
+          "models": [
+            "claude-opus-4-1"
+          ],
+          "date": "2026-08-05",
+          "replacement": "claude-opus-4-8",
+          "source": "https://platform.claude.com/docs/en/about-claude/model-deprecations",
+          "text": "Anthropic stopped serving claude-opus-4-1 on the Claude API on 2026-08-05. Anthropic names claude-opus-4-8 as the replacement. Source: https://platform.claude.com/docs/en/about-claude/model-deprecations (read 2026-12-30)."
+        },
+        {
+          "models": [
+            "claude-sonnet-4-0"
+          ],
+          "date": "2026-06-15",
+          "replacement": "claude-sonnet-5-5",
+          "source": "https://platform.claude.com/docs/en/about-claude/model-deprecations",
+          "text": "Anthropic stopped serving claude-sonnet-4-0 on the Claude API on 2026-06-15. Anthropic names claude-sonnet-5-5 as the replacement. Source: https://platform.claude.com/docs/en/about-claude/model-deprecations (read 2026-12-30)."
+        },
+        {
+          "models": [
+            "claude-opus-4-0"
+          ],
+          "date": "2026-06-15",
+          "replacement": "claude-opus-4-8",
+          "source": "https://platform.claude.com/docs/en/about-claude/model-deprecations",
+          "text": "Anthropic stopped serving claude-opus-4-0 on the Claude API on 2026-06-15. Anthropic names claude-opus-4-8 as the replacement. Source: https://platform.claude.com/docs/en/about-claude/model-deprecations (read 2026-12-30)."
         }
       ],
       "regions": [],
@@ -580,15 +607,29 @@
       "models": [
         "gpt-4o-mini-search-preview",
         "gpt-4o-mini-search-preview-2025-03-11",
+        "gpt-4o-mini-transcribe",
         "gpt-4o-search-preview",
         "gpt-4o-search-preview-2025-03-11",
+        "gpt-4o-transcribe",
         "gpt-5",
         "gpt-5-nano",
         "gpt-5.2",
         "gpt-5.6-luna",
-        "gpt-6"
+        "gpt-6",
+        "whisper-1"
       ],
       "model_shutdowns": [
+        {
+          "models": [
+            "gpt-4o-mini-transcribe",
+            "gpt-4o-transcribe",
+            "whisper-1"
+          ],
+          "date": "2027-02-26",
+          "replacement": "gpt-live-transcribe or gpt-transcribe",
+          "source": "https://developers.openai.com/api/docs/deprecations",
+          "text": "OpenAI stops serving gpt-4o-mini-transcribe, gpt-4o-transcribe, whisper-1 on the OpenAI API on 2027-02-26. OpenAI names gpt-live-transcribe or gpt-transcribe as the replacement. Source: https://developers.openai.com/api/docs/deprecations (read 2026-12-30)."
+        },
         {
           "models": [
             "gpt-5"
@@ -643,7 +684,7 @@
         "internal/server/provider_error.go",
         "docs/notification-config.yaml"
       ],
-      "evidence_count": 72
+      "evidence_count": 78
     },
     {
       "id": "opencode-zen",
@@ -2148,6 +2189,30 @@
       "match": "github.com/openai/openai-go/v3"
     },
     {
+      "file": "internal/cli/listing.go",
+      "line": 116,
+      "provider": "openai",
+      "kind": "model",
+      "match": "whisper-1",
+      "model": "whisper-1"
+    },
+    {
+      "file": "internal/cli/listing.go",
+      "line": 117,
+      "provider": "openai",
+      "kind": "model",
+      "match": "gpt-4o-mini-transcribe",
+      "model": "gpt-4o-mini-transcribe"
+    },
+    {
+      "file": "internal/cli/listing.go",
+      "line": 118,
+      "provider": "openai",
+      "kind": "model",
+      "match": "gpt-4o-transcribe",
+      "model": "gpt-4o-transcribe"
+    },
+    {
       "file": "internal/i18n/locales/ar-BH.json",
       "line": 531,
       "provider": "searchapi",
@@ -3463,6 +3528,30 @@
       "provider": "openai",
       "kind": "import",
       "match": "github.com/openai/openai-go/v3"
+    },
+    {
+      "file": "internal/plugins/ai/openai/openai_audio.go",
+      "line": 33,
+      "provider": "openai",
+      "kind": "model",
+      "match": "whisper-1",
+      "model": "whisper-1"
+    },
+    {
+      "file": "internal/plugins/ai/openai/openai_audio.go",
+      "line": 34,
+      "provider": "openai",
+      "kind": "model",
+      "match": "gpt-4o-mini-transcribe",
+      "model": "gpt-4o-mini-transcribe"
+    },
+    {
+      "file": "internal/plugins/ai/openai/openai_audio.go",
+      "line": 35,
+      "provider": "openai",
+      "kind": "model",
+      "match": "gpt-4o-transcribe",
+      "model": "gpt-4o-transcribe"
     },
     {
       "file": "internal/plugins/ai/openai/openai_image.go",

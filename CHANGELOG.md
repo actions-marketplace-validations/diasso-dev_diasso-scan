@@ -4,6 +4,36 @@ All notable changes to Diasso Scan, called ai-inventory before v0.4.0. Versions 
 
 ## Unreleased
 
+## v0.5.43 (2026-12-31)
+
+- The Action compares your pull request in a repo with submodules too now, as long as the job doesn't check them out. It used to stop at any `.gitmodules` file, even an empty one.
+- A scan could get stuck for minutes on one very long file. That's fixed. One repo took 202 seconds and now takes 18.
+- Speechify, LandingAI and Letta are found, in the SDKs and when you call the API directly. Thanks @jamalstingray (#171, #172, #173).
+
+## v0.5.42 (2026-12-30)
+
+- You can use `fail-on-added` in the GitHub Action without a baseline file now. It scans your base branch and compares with that. Before, it just passed if you didn't have the file. I think that was easy to miss.
+- The GitLab component does the same. A merge request is compared with its target branch, and a push to another branch with your default branch.
+- We find a lot more in Java, Kotlin, C# and PHP now. If your code called an API by its address and not with the vendor's SDK, we often said "mentioned" when it was a real call. So a plain `PostAsync` or `HttpRequest` counts now. It works for Spring, Retrofit and Ktor too.
+- WaveSpeedAI is found in Python and JavaScript, and when you call its API directly. Thanks @ds0008 (#165).
+
+## v0.5.41 (2026-12-30)
+
+- We missed n8n HTTP Request nodes. If one calls a vendor like OpenAI, it counts as a call now, and you see the model. Models you typed in a Set or Code node show up too. I think that's where most people forget one.
+- Go code often names a model like `openai.GPT4o`. We just said OpenAI for that, and now you see the model too. So the shutdown date shows up as well.
+- LiveKit's OpenAI plugin counts as a call now, for example `openai.TTS()`. If you don't name a model we don't guess one.
+- Names like `claude-3-5-haiku-latest` have an end date now, and so do the Gemini 1.5 models. They're all switched off already, so I think you want to know.
+
+## v0.5.40 (2026-12-30)
+
+- You can run it with `npx` from the release file, no npm account or registry needed. The command is in [docs/install.md](docs/install.md).
+- The MCP Registry entry has an install command now (`uvx diasso-scan mcp`), so catalogs that copy it can show one.
+- Buildkite is in [docs/other-ci.md](docs/other-ci.md), and the pre-commit example uses a baseline name the scanner doesn't read as code.
+- We read n8n workflow exports now. Each AI node counts as a call, with its model, and nodes you turned off don't count.
+- New vendors: Reducto (#138), Steel (#141) and the current Hume AI packages (#143), all from @binaryguru101.
+- New vendor: DeepL (@Fr0styBox, #154).
+- New vendors: Supermemory (#155), Amazon Transcribe (#156), Soniox (#157) and Browser Use Cloud (#158), all from @binaryguru101.
+
 ## v0.5.39 (2026-12-30)
 
 - New vendor: Azure AI Speech, for the Python and Node SDKs (@maxlongartist, #150).

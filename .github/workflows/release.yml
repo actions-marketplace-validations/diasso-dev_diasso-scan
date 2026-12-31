@@ -56,6 +56,13 @@ jobs:
           echo "sha256=$(sha256sum "$f" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # The npm package as a release file: `npx <its URL> .` works without the npm registry. Same binaries as the archives.
+      - run: |
+          python3 -I scripts/registry_packages.py "$GITHUB_REF_NAME" dist "$RUNNER_TEMP/pkg"
+          cp "$RUNNER_TEMP/pkg/npm/diasso-scan-${GITHUB_REF_NAME#v}.tgz" dist/
+          gh release upload "$GITHUB_REF_NAME" "dist/diasso-scan-${GITHUB_REF_NAME#v}.tgz"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # SLSA build provenance for every file in checksums.txt, and the bundle.
       # Verify: gh attestation verify <archive> -R diasso-dev/diasso-scan
       - id: provenance
@@ -71,12 +78,15 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: dist/*.mcpb
+          subject-path: |
+            dist/*.mcpb
+            dist/diasso-scan-*.tgz
 
   # Publish server.json to the official MCP Registry (registry.modelcontextprotocol.io)
   # with the bundle's sha256. GitHub OIDC proves the io.github.diasso-dev namespace.
   mcp-registry:
-    needs: release
+    needs: [release, pypi] # the registry reads the mcp-name line on PyPI, so that version has to be up first
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.pypi.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -106,7 +116,7 @@ jobs:
           v=${GITHUB_REF_NAME#v}
           jq --arg v "$v" --arg sha "$SHA" \
             --arg url "https://github.com/diasso-dev/diasso-scan/releases/download/${GITHUB_REF_NAME}/diasso-scan-$v.mcpb" \
-            '.version = $v | .packages[0].identifier = $url | .packages[0].fileSha256 = $sha' server.json > server.tmp
+            '.version = $v | .packages[0].version = $v | .packages[1].identifier = $url | .packages[1].fileSha256 = $sha' server.json > server.tmp
           mv server.tmp server.json
           cat server.json
         env:

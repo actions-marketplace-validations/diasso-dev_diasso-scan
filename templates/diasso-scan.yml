@@ -14,20 +14,20 @@ spec:
       default: "alpine:3"
     version:
       description: "diasso-scan release to run."
-      default: "0.5.39"
+      default: "0.5.43"
       regex: ^v?[0-9]+\.[0-9]+\.[0-9]+$
     path:
       description: "Directory to scan, relative to the checkout."
       default: "."
     baseline:
-      description: "Optional repo path of a committed ai-subprocessors.json. In merge request pipelines it is read from the target branch, so an MR can't update the baseline to hide the vendor it adds."
+      description: "Optional repo path of a committed ai-subprocessors.json. In merge request pipelines it is read from the target branch, so an MR can't update the baseline to hide the vendor it adds. Without a baseline, fail-on-added compares with a scan of the target branch, or of the default branch in a branch pipeline."
       default: ""
     fail-on-added:
-      description: "With `baseline`, fail the job when a new AI subprocessor appears."
+      description: "Fail the job when the merge request or branch adds an AI subprocessor."
       type: boolean
       default: false
     require-baseline:
-      description: "With `baseline`, fail the job when the baseline file doesn't exist yet."
+      description: "With `baseline`, fail the job when the baseline file doesn't exist yet (instead of scanning the target branch)."
       type: boolean
       default: false
     cyclonedx:
@@ -74,17 +74,23 @@ spec:
       if [ -L "$out" ]; then echo "diasso-scan: $out is a symlink; refusing to write through it"; exit 1; fi
       set -- --out "$out" --repo "$CI_SERVER_HOST/$CI_PROJECT_PATH" --commit "$CI_COMMIT_SHA"
       prev=""
+      # The branch to compare with: an MR's target, or the default branch for a push to another branch.
+      target="${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-}"
+      if [ -z "$target" ] && [ -n "${CI_COMMIT_BRANCH:-}" ] && [ "$CI_COMMIT_BRANCH" != "${CI_DEFAULT_BRANCH:-}" ]; then target="${CI_DEFAULT_BRANCH:-}"; fi
+      fetch_target() {
+        if ! command -v git >/dev/null 2>&1; then
+          if command -v apk >/dev/null 2>&1; then apk add -q --no-cache git; else echo "diasso-scan: comparing with $target needs git in the image"; return 1; fi
+        fi
+        git config --global --add safe.directory "$CI_PROJECT_DIR"
+        # ponytail: an MR pipeline that runs in a fork reads the target project's URL anonymously, so a private target needs the pipeline to run in the target project.
+        src=origin
+        if [ "${CI_MERGE_REQUEST_PROJECT_ID:-$CI_PROJECT_ID}" != "$CI_PROJECT_ID" ]; then src="$CI_MERGE_REQUEST_PROJECT_URL.git"; fi
+        git fetch -q --depth=1 "$src" "$target"
+      }
       if [ -n "$DS_BASELINE" ]; then
         if [ -n "${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-}" ]; then
           # Merge request: take the baseline from the target branch, not the MR.
-          if ! command -v git >/dev/null 2>&1; then
-            if command -v apk >/dev/null 2>&1; then apk add -q --no-cache git; else echo "diasso-scan: baseline in an MR needs git in the image"; exit 1; fi
-          fi
-          git config --global --add safe.directory "$CI_PROJECT_DIR"
-          # ponytail: an MR pipeline that runs in a fork reads the target project's URL anonymously, so a private target needs the pipeline to run in the target project.
-          src=origin
-          if [ "${CI_MERGE_REQUEST_PROJECT_ID:-$CI_PROJECT_ID}" != "$CI_PROJECT_ID" ]; then src="$CI_MERGE_REQUEST_PROJECT_URL.git"; fi
-          git fetch -q --depth=1 "$src" "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+          fetch_target || exit 1
           prev="$bin/baseline.json"
           git show "FETCH_HEAD:$DS_BASELINE" > "$prev" 2>/dev/null || prev=""
         elif [ -f "$DS_BASELINE" ]; then
@@ -94,8 +100,31 @@ spec:
         if [ -z "$prev" ] && [ "$DS_REQUIRE_BASELINE" = true ]; then
           echo "diasso-scan: no baseline $DS_BASELINE, and require-baseline is set"; exit 1
         fi
-        if [ -z "$prev" ]; then
-          echo "diasso-scan: no baseline $DS_BASELINE yet, so there is nothing to compare. Commit ai-subprocessors.json to start the change log."
+      fi
+      # No baseline: scan the target branch the same way, in a worktree of its own, and compare with that.
+      scan_target() {
+        case "${GIT_SUBMODULE_STRATEGY:-none}" in none) ;; *) why="the job checks out submodules"; return 1 ;; esac
+        case "/$DS_PATH/" in */../*) why="path leaves the project"; return 1 ;; esac
+        why="git could not fetch it"
+        fetch_target || return 1
+        tree="$bin/target/$(basename "$CI_PROJECT_DIR")"
+        mkdir -p "$bin/target"
+        GIT_LFS_SKIP_SMUDGE=1 git -c core.hooksPath=/dev/null worktree add -q --detach "$tree" FETCH_HEAD || return 1
+        why="the scan of it failed"
+        rc=0
+        mkdir -p "$tree/${DS_PATH#"$CI_PROJECT_DIR"}"
+        "$bin/diasso-scan" --out "$bin/target-out" --repo "$CI_SERVER_HOST/$CI_PROJECT_PATH" -- "$tree/${DS_PATH#"$CI_PROJECT_DIR"}" > /dev/null || rc=$?
+        git worktree remove --force "$tree" || true
+        [ "$rc" = 0 ] && [ -f "$bin/target-out/ai-subprocessors.json" ]
+      }
+      if [ -z "$prev" ] && { [ -n "$DS_BASELINE" ] || [ "$DS_FAIL_ON_ADDED" = true ]; }; then
+        if [ -z "$target" ]; then
+          echo "diasso-scan: this is the default branch or a tag, so there is nothing to compare with."
+        elif scan_target; then
+          prev="$bin/target-out/ai-subprocessors.json"
+          echo "diasso-scan: no baseline file, so this is compared with a scan of $target."
+        else
+          echo "diasso-scan: WARNING: nothing was compared. There is no baseline file, and $target was not scanned because $why."
         fi
       fi
       if [ -n "$prev" ]; then set -- "$@" --diff "$prev"; fi

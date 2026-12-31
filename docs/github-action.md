@@ -17,10 +17,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: diasso-dev/diasso-scan@v0.5.39
+      - uses: diasso-dev/diasso-scan@v0.5.43
         with:
-          previous: .github/ai-subprocessors.json   # optional: a committed baseline
-          fail-on-added: "true"                     # optional: fail a PR that adds a vendor
+          fail-on-added: "true"   # optional: fail a PR that adds a vendor
 ```
 
 ## Inputs
@@ -29,12 +28,12 @@ jobs:
 |---|---|---|
 | `path` | `.` | Folder to scan, relative to the workspace. |
 | `out` | `$RUNNER_TEMP/diasso-scan` | Report folder. Outside the checkout by default, so a committed symlink can't redirect it. |
-| `previous` | none | Repo path of a committed `ai-subprocessors.json` baseline. |
-| `fail-on-added` | `false` | With `previous`: fail the job when a vendor is added. |
+| `previous` | none | Repo path of a committed `ai-subprocessors.json` baseline. Without it, a pull request is compared with a scan of its base branch. |
+| `fail-on-added` | `false` | Fail the job when a pull request adds a vendor. |
 | `require-baseline` | `false` | With `previous`: fail when the baseline file doesn't exist yet. |
 | `artifact-name` | `ai-subprocessors` | Name of the uploaded artifact. |
 | `cyclonedx` | `false` | Also write `ai-bom.cdx.json`, a CycloneDX 1.6 AI-BOM. It goes into the artifact with the other reports. |
-| `comment` | `false` | With `previous`, on a pull request: post one comment that lists each vendor the PR adds, with file and line. Later pushes edit it. Needs `pull-requests: write`. See [PR comment](#pr-comment). |
+| `comment` | `false` | On a pull request: post one comment that lists each vendor the PR adds, with file and line. Later pushes edit it. Needs `pull-requests: write`. See [PR comment](#pr-comment). |
 | `drata-token` | none | Drata API key from a secret. When set, the Action sends the results to a Drata Custom Connection after the scan. See [drata.md](drata.md). |
 | `drata-connection-id` | none | With `drata-token`: the Custom Connection id, or `name:<alias>`. |
 | `drata-vendors` | `false` | With `drata-token`: also add each AI subprocessor to Drata Vendors with `isSubProcessor=true` (needs Drata TPRM). |
@@ -51,7 +50,8 @@ jobs:
 
 - The reports upload as the `ai-subprocessors` build artifact. The step summary shows vendor names, the first file and line, model ids and any model end dates.
 - On pull requests the Action reads `previous` from the base branch, so a PR can't add a vendor and update the baseline in the same change. It uses `git show` when the base branch is fetched, otherwise the GitHub API with the job token (`contents: read` is enough).
-- With no baseline yet, it prints a notice and runs without `--diff`. To start the change log, run `mkdir -p .github && diasso-scan . --out /tmp/diasso-scan && cp /tmp/diasso-scan/ai-subprocessors.json .github/` and commit the file.
+- You don't need a baseline file. If there is none, and you use `fail-on-added` or `comment`, the Action fetches the base branch and scans that too. It takes about twice as long. If your job checks out submodules it doesn't do this, it prints a warning. Then you need the file.
+- To make the file, run `mkdir -p .github && diasso-scan . --out /tmp/diasso-scan && cp /tmp/diasso-scan/ai-subprocessors.json .github/` and commit the file.
 - It refuses to write reports through a symlink.
 - It also prints a line of Markdown you can paste into your README to get a badge. The badge shows how many vendors your code calls. The line is in the log, the step summary and the `badge` output. For a public repo on github.com the badge links to that repo's scan on diasso.dev. Otherwise it just links here.
 
@@ -61,7 +61,7 @@ jobs:
 
 ## PR comment
 
-Set `comment: "true"` and the Action also puts the new vendors in a PR comment. Reviewers see them right next to the code. It needs a baseline in `previous` and the `pull-requests: write` permission. This came in v0.5.7.
+Set `comment: "true"` and the Action also puts the new vendors in a PR comment. Reviewers see them right next to the code. It needs the `pull-requests: write` permission. This came in v0.5.7.
 
 ```yaml
     permissions:
@@ -71,13 +71,12 @@ Set `comment: "true"` and the Action also puts the new vendors in a PR comment. 
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: diasso-dev/diasso-scan@v0.5.39
+      - uses: diasso-dev/diasso-scan@v0.5.43
         with:
-          previous: .github/ai-subprocessors.json
           comment: "true"
 ```
 
-- The comment lists each vendor the PR adds that the baseline on the base branch lacks. It shows up to five file:line places per vendor.
+- The comment lists each vendor the PR adds that the base branch doesn't have. It shows up to five file:line places per vendor.
 - Each PR gets one comment. Every push edits it. The Action finds it again by a hidden `<!-- diasso-scan -->` line.
 - When the PR adds no vendor, the Action posts nothing. When a later push takes the new vendor out, it edits the comment to say so.
 - A PR from a fork gets a read-only token. So the Action just logs a warning and carries on, and the `fail-on-added` gate still runs.

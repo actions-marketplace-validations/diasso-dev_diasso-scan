@@ -16,6 +16,7 @@ This table is generated from the rule table in `internal/scanner/rules.go`, and 
 | Amazon Rekognition | Model, speech and document APIs |
 | Amazon SageMaker AI endpoints | Model, speech and document APIs |
 | Amazon Textract | Model, speech and document APIs |
+| Amazon Transcribe | Model, speech and document APIs |
 | Anspire (search API / LLM gateway) | Model, speech and document APIs |
 | Anthropic | Model, speech and document APIs |
 | API2D (OpenAI reseller) | Model, speech and document APIs |
@@ -32,6 +33,7 @@ This table is generated from the rule table in `internal/scanner/rules.go`, and 
 | Baidu Qianfan / ERNIE | Model, speech and document APIs |
 | Baseten | Model, speech and document APIs |
 | Black Forest Labs (FLUX API) | Model, speech and document APIs |
+| Browser Use Cloud | Model, speech and document APIs |
 | BytePlus ModelArk | Model, speech and document APIs |
 | Cartesia | Model, speech and document APIs |
 | Cerebras | Model, speech and document APIs |
@@ -44,12 +46,14 @@ This table is generated from the rule table in `internal/scanner/rules.go`, and 
 | Databricks model serving | Model, speech and document APIs |
 | Deepgram | Model, speech and document APIs |
 | DeepInfra | Model, speech and document APIs |
+| DeepL | Model, speech and document APIs |
 | DeepSeek | Model, speech and document APIs |
 | Dify Cloud API | Model, speech and document APIs |
 | DigitalOcean Inference | Model, speech and document APIs |
 | Doc2X (PDF parsing) | Model, speech and document APIs |
 | Eden AI (gateway) | Model, speech and document APIs |
 | ElevenLabs | Model, speech and document APIs |
+| Extend | Model, speech and document APIs |
 | fal.ai | Model, speech and document APIs |
 | FastGPT Cloud | Model, speech and document APIs |
 | Fireworks AI | Model, speech and document APIs |
@@ -78,9 +82,13 @@ This table is generated from the rule table in `internal/scanner/rules.go`, and 
 | iFlytek Spark | Model, speech and document APIs |
 | Inception Labs | Model, speech and document APIs |
 | Kling AI | Model, speech and document APIs |
+| LandingAI | Model, speech and document APIs |
 | Leonardo.Ai (image generation) | Model, speech and document APIs |
+| Letta | Model, speech and document APIs |
 | LinkAI | Model, speech and document APIs |
 | LlamaCloud (LlamaParse / LlamaExtract / LlamaCloud Index) | Model, speech and document APIs |
+| Luma | Model, speech and document APIs |
+| Manus | Model, speech and document APIs |
 | Mathpix (PDF and image OCR) | Model, speech and document APIs |
 | Mem0 Platform (agent memory) | Model, speech and document APIs |
 | Meta Llama API / Meta AI API | Model, speech and document APIs |
@@ -117,9 +125,12 @@ This table is generated from the rule table in `internal/scanner/rules.go`, and 
 | Sarvam AI | Model, speech and document APIs |
 | SiliconFlow | Model, speech and document APIs |
 | Snowflake Cortex AI | Model, speech and document APIs |
+| Soniox | Model, speech and document APIs |
+| Speechify | Model, speech and document APIs |
 | Speechmatics | Model, speech and document APIs |
 | Stability AI | Model, speech and document APIs |
 | StepFun | Model, speech and document APIs |
+| Supermemory | Model, speech and document APIs |
 | Tencent Hunyuan | Model, speech and document APIs |
 | Tetrate Agent Router Service (gateway) | Model, speech and document APIs |
 | Tinfoil | Model, speech and document APIs |
@@ -135,6 +146,7 @@ This table is generated from the rule table in `internal/scanner/rules.go`, and 
 | Volcengine Ark (ByteDance) | Model, speech and document APIs |
 | Voyage AI | Model, speech and document APIs |
 | Vultr Serverless Inference | Model, speech and document APIs |
+| WaveSpeedAI | Model, speech and document APIs |
 | Writer | Model, speech and document APIs |
 | x6.ai (gateway) | Model, speech and document APIs |
 | xAI | Model, speech and document APIs |

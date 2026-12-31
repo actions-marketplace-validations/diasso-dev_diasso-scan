@@ -59,7 +59,32 @@ func importedFactory(lines []string, pre string) string {
 // ("await self._client.agents" -> "self._client.agents").
 var recvChainRe = regexp.MustCompile(`([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*$`)
 
-// traceRecv follows the receiver of a generic call (messages.create, rerank)
+// traces: the receivers followed in one file, by receiver and depth. A 7,000-line test file asks for the same few names thousands of times.
+type traces map[traceKey]traceVal
+type traceKey struct {
+	chain string
+	depth int
+}
+type traceVal struct {
+	id     string
+	traced bool
+}
+
+func (t traces) recv(lines []string, pre string, sdk map[string]string, depth int) (string, bool) {
+	m := recvChainRe.FindStringSubmatch(pre)
+	if m == nil {
+		return "", false
+	}
+	k := traceKey{m[1], depth}
+	v, ok := t[k]
+	if !ok {
+		v.id, v.traced = t.follow(lines, m[1], sdk, depth)
+		t[k] = v
+	}
+	return v.id, v.traced
+}
+
+// follow takes the receiver of a generic call (messages.create, rerank)
 // to what it was assigned from in the same file: "x = Ctor(", "x := pkg.New(",
 // "const x = new Ctor(", "with Ctor(...) as x", or a "x: Ctor = ..."
 // annotation. Any assignment naming a vendor SDK client wins. traced with id
@@ -67,12 +92,8 @@ var recvChainRe = regexp.MustCompile(`([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\
 // ZeroEntropy): the call is not credited to a vendor used elsewhere.
 // ponytail: line regexes, no data flow; a factory function (lowercase, not a
 // vendor SDK name) leaves the receiver untraced.
-func traceRecv(lines []string, pre string, sdk map[string]string, depth int) (id string, traced bool) {
-	m := recvChainRe.FindStringSubmatch(pre)
-	if m == nil {
-		return "", false
-	}
-	segs := strings.Split(m[1], ".")
+func (t traces) follow(lines []string, chain string, sdk map[string]string, depth int) (id string, traced bool) {
+	segs := strings.Split(chain, ".")
 	root := segs[0]
 	if (root == "self" || root == "this" || root == "cls") && len(segs) > 1 {
 		root += "." + segs[1]
@@ -114,7 +135,7 @@ func traceRecv(lines []string, pre string, sdk map[string]string, depth int) (id
 		}
 		// index = pc.Index("docs"): follow the object it came from (two hops).
 		if dot := strings.LastIndexByte(ctor, '.'); dot > 0 && depth < 2 {
-			if v, ok := traceRecv(lines, ctor[:dot], sdk, depth+1); ok && v != "" {
+			if v, ok := t.recv(lines, ctor[:dot], sdk, depth+1); ok && v != "" {
 				return v, true
 			}
 		}

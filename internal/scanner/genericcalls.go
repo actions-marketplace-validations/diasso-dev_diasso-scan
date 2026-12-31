@@ -28,9 +28,12 @@ func (l *lineScan) genericCall(g genericCall, loc []int) {
 	c := l.f("call", "", strings.TrimRight(strings.TrimLeft(l.line[loc[0]:loc[1]], ".:"), "( "))
 	c.Purpose, c.cands, c.fileOnly, c.lite = g.purpose, g.cands, g.fileOnly, g.lite
 	if !g.lite && !g.aiSDK && g.cands != nil {
-		c.recv, c.traced = traceRecv(l.lines, l.line[:loc[0]], l.sdk, 0)
+		if l.traces == nil {
+			l.traces = traces{}
+		}
+		c.recv, c.traced = l.traces.recv(l.lines, l.line[:loc[0]], l.sdk, 0)
 		c.multi = len(g.cands) > 1
-		if c.recv == "" && l.libs.jvmGenai { // Client names no vendor to traceRecv: the client made in this file does
+		if c.recv == "" && l.libs.jvmGenai { // Client names no vendor to traces.recv: the client made in this file does
 			c.traced = false
 		}
 		if !c.traced {

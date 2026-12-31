@@ -60,6 +60,10 @@ func classifyModel(lit string) (Finding, bool) {
 			return model, true
 		}
 	}
+	if rest, ok := strings.CutPrefix(lit, "models/"); ok && modelFamily(rest) == "google" { // the Gemini API's own long form
+		model.family = "google"
+		return model, true
+	}
 	if fam, ok := classifyBare(lit); ok {
 		model.family = fam
 		if fam == "anthropic" && strings.Contains(lit, "@") { // "claude-x@date" exists only on Vertex AI

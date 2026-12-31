@@ -68,6 +68,11 @@ func runActionStep(t *testing.T, env map[string]string, gh404 ...string) (out, g
 			os.Symlink(filepath.Join(dir, "target"), filepath.Join(ws, v))
 			continue
 		}
+		if name, ok := strings.CutPrefix(k, "ws:"); ok { // a file in the workspace
+			os.MkdirAll(filepath.Dir(filepath.Join(ws, name)), 0o755)
+			write(t, ws, name, v)
+			continue
+		}
 		cmd.Env = append(cmd.Env, k+"="+v)
 	}
 	b, err := cmd.CombinedOutput()
@@ -138,8 +143,8 @@ func TestActionStarLine(t *testing.T) {
 func TestActionBaseline404(t *testing.T) {
 	pr := map[string]string{"IN_PREV": "ai-subprocessors.json", "IN_FAIL": "true", "GITHUB_BASE_REF": "main"}
 	out, _, err := runActionStep(t, pr, "contents/ai-subprocessors.json")
-	if err != nil || !strings.Contains(out, "first run") {
-		t.Errorf("missing file on a readable branch = first run; err=%v out=%q", err, out)
+	if err != nil || !strings.Contains(out, "::warning::Nothing was compared") {
+		t.Errorf("missing file on a readable branch, and no checkout to compare: a warning; err=%v out=%q", err, out)
 	}
 	out, _, err = runActionStep(t, pr, "contents/")
 	if err == nil || !strings.Contains(out, "::error::could not read the baseline") {
@@ -149,6 +154,97 @@ func TestActionBaseline404(t *testing.T) {
 	out, _, err = runActionStep(t, pr, "contents/ai-subprocessors.json")
 	if err == nil || !strings.Contains(out, "require-baseline") {
 		t.Errorf("require-baseline: err=%v out=%q", err, out)
+	}
+}
+
+// With no baseline file a pull request is compared with a scan of its base branch,
+// fetched into a clone of its own.
+func TestActionBaseScan(t *testing.T) {
+	srv := t.TempDir()
+	repo := filepath.Join(srv, "o", "r")
+	if err := os.MkdirAll(filepath.Join(repo, "app"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, repo, "a.py", "groq\n")
+	write(t, filepath.Join(repo, "app"), "b.py", "none\n")
+	for _, a := range [][]string{{"init", "-q", "-b", "main"}, {"add", "."}, {"-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "x"}} {
+		cmd := exec.Command("git", append([]string{"-C", repo}, a...)...)
+		if b, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", a, err, b)
+		}
+	}
+	// The fake lists the vendors named in the scanned folder. With --diff it prints what is new and exits 3 on --fail-on-added.
+	fake := `#!/bin/bash
+while [ $# -gt 0 ]; do case "$1" in --out) o="$2"; shift ;; --diff) d="$2"; shift ;; --fail-on-added) f=1 ;; --) p="$2"; shift ;; esac; shift; done
+mkdir -p "$o"; rc=0
+for v in groq openai; do if grep -rqs --exclude-dir=.git "$v" "$p"; then echo "$v" >> "$o/v"; fi; done
+touch "$o/v"; echo '{"providers":[]}' > "$o/ai-subprocessors.json"
+if [ -n "$d" ]; then while read -r v; do grep -qx "$v" "$(dirname "$d")/v" || { echo "added: $v"; [ -n "$f" ] && rc=3; }; done < "$o/v"; fi
+exit $rc
+`
+	run := func(more map[string]string) (string, string, error) {
+		env := map[string]string{"diasso": fake, "GITHUB_SERVER_URL": "file://" + srv, "GITHUB_BASE_REF": "main", "GH_TOKEN": "sekrit",
+			"ws:.git": "x", "ws:a.py": "groq\n", "ws:c.py": "openai\n"}
+		for k, v := range more {
+			env[k] = v
+		}
+		return runActionStep(t, env, "contents/base.json")
+	}
+	out, gh, err := run(map[string]string{"IN_FAIL": "true"})
+	if err == nil || !strings.Contains(out, "::error::New AI subprocessor: openai") || strings.Contains(out, "added: groq") || !strings.Contains(gh, "base-scan=true") {
+		t.Errorf("a new vendor must fail the job: err=%v out=%q gh_output=%q", err, out, gh)
+	}
+	if strings.Contains(out, "sekrit") {
+		t.Errorf("token printed: %q", out)
+	}
+	out, _, err = run(map[string]string{"IN_FAIL": "true", "ws:c.py": "none\n"})
+	if err != nil || strings.Contains(out, "added:") {
+		t.Errorf("nothing new passes: err=%v out=%q", err, out)
+	}
+	out, _, err = run(map[string]string{"IN_COMMENT": "true"})
+	if err != nil || !strings.Contains(out, "added: openai") {
+		t.Errorf("comment alone compares and passes: err=%v out=%q", err, out)
+	}
+	out, _, err = run(map[string]string{"IN_FAIL": "true", "IN_PREV": "base.json"})
+	if err == nil || !strings.Contains(out, "added: openai") {
+		t.Errorf("a baseline that is not there yet: err=%v out=%q", err, out)
+	}
+	out, _, err = run(map[string]string{"IN_FAIL": "true", "IN_PATH": "app", "ws:app/c.py": "groq\n"})
+	if err == nil || !strings.Contains(out, "added: groq") {
+		t.Errorf("only the scanned folder counts: err=%v out=%q", err, out)
+	}
+	out, _, err = run(map[string]string{"IN_FAIL": "true", "IN_PATH": "new", "ws:new/c.py": "groq\n"})
+	if err == nil || !strings.Contains(out, "added: groq") {
+		t.Errorf("a folder the pull request adds: err=%v out=%q", err, out)
+	}
+	out, gh, err = run(nil)
+	if err != nil || strings.Contains(out, "compared") || strings.Contains(gh, "base-scan") {
+		t.Errorf("a plain list needs no base scan: err=%v out=%q", err, out)
+	}
+	// Submodules that were not fetched are missing on both sides, so the comparison is fair. Fetched ones are only on one side.
+	out, _, err = run(map[string]string{"IN_FAIL": "true", "ws:.gitmodules": ""})
+	if err == nil || !strings.Contains(out, "added: openai") {
+		t.Errorf("an empty .gitmodules must not stop the comparison: err=%v out=%q", err, out)
+	}
+	super := filepath.Join(srv, "super")
+	for _, a := range [][]string{{"init", "-q", "-b", "main", super}, {"-C", super, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", repo, "sub"}} {
+		if b, err := exec.Command("git", a...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", a, err, b)
+		}
+	}
+	mods, _ := os.ReadFile(filepath.Join(super, ".gitmodules"))
+	gitdir := "gitdir: " + super + "/.git\n"
+	out, _, err = run(map[string]string{"IN_FAIL": "true", "ws:.git": gitdir, "ws:.gitmodules": string(mods)})
+	if err == nil || !strings.Contains(out, "added: openai") {
+		t.Errorf("a submodule that was not fetched: err=%v out=%q", err, out)
+	}
+	for name, more := range map[string]map[string]string{
+		"submodules": {"IN_FAIL": "true", "ws:.git": gitdir, "ws:.gitmodules": string(mods), "ws:sub/.git": "gitdir: " + super + "/.git/modules/sub\n"},
+		"unreadable": {"IN_FAIL": "true", "ws:.git": "gitdir: /nowhere\n", "ws:.gitmodules": string(mods)}, "outside": {"IN_FAIL": "true", "IN_PATH": "../ws"}, "no such branch": {"IN_FAIL": "true", "GITHUB_BASE_REF": "gone"}} {
+		out, _, err = run(more)
+		if err != nil || !strings.Contains(out, "::warning::Nothing was compared") {
+			t.Errorf("%s: want a warning, err=%v out=%q", name, err, out)
+		}
 	}
 }
 

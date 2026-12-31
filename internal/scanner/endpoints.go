@@ -52,7 +52,7 @@ func (l *lineScan) url(tline string, mi []int) {
 	l.hosts[u.host] = u.sent || !strings.HasPrefix(u.id, "endpoint:") // a pending unlisted host may still be an outbound host
 	l.add(l.urlFinding(u))
 	if um := urlModelRe.FindStringSubmatch(u.path); um != nil {
-		if mf, ok := classifyModel(um[1]); ok {
+		if mf, ok := classifyModel(um[1]); ok && l.readsModels() {
 			mf.File, mf.Line = l.rel, l.ln
 			l.add(mf)
 		}
@@ -249,7 +249,7 @@ func (l *lineScan) stringLiterals() {
 				l.add(e)
 			}
 		}
-		if mf, ok := classifyModel(lit); ok {
+		if mf, ok := classifyModel(lit); ok && l.readsModels() {
 			mf.File, mf.Line = l.rel, l.ln
 			// help or example text: "e.g. 'anthropic/claude-x'", placeholder="openai/gpt-4o-mini"
 			mf.text = l.code && (inLiteral(l.line[:litAt[li]]) || exampleKeyRe.MatchString(valuePrefix(l.line, litAt[li])))

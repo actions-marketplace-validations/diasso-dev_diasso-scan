@@ -537,7 +537,7 @@ func sortUnique(out []Finding) []Finding {
 	for i, f := range out {
 		if i > 0 {
 			p := out[i-1]
-			if p.File == f.File && p.Line == f.Line && p.Provider == f.Provider && p.Kind == f.Kind && p.Match == f.Match {
+			if p.File == f.File && p.Line == f.Line && p.Provider == f.Provider && p.Kind == f.Kind && p.Match == f.Match && p.Model == f.Model { // two nodes of a one-line n8n export differ only in the model
 				continue
 			}
 		}

@@ -6,8 +6,8 @@
   "files_scanned": 120,
   "code_files_analysed": 111,
   "files_skipped_by_type": 28,
-  "tool_version": "v0.5.39",
-  "rules_version": 44,
+  "tool_version": "v0.5.43",
+  "rules_version": 48,
   "providers": [
     {
       "id": "anthropic",
@@ -83,6 +83,17 @@
         "gemini-1.5-pro",
         "gemini-3.5-flash-lite",
         "google_genai:gemini-3.5-flash-lite"
+      ],
+      "model_shutdowns": [
+        {
+          "models": [
+            "gemini-1.5-flash",
+            "gemini-1.5-pro"
+          ],
+          "date": "2025-09-29",
+          "source": "https://ai.google.dev/gemini-api/docs/changelog",
+          "text": "Google stopped serving gemini-1.5-flash, gemini-1.5-pro on the Gemini API on 2025-09-29. Source: https://ai.google.dev/gemini-api/docs/changelog (read 2026-12-30)."
+        }
       ],
       "regions": [],
       "endpoints": [],

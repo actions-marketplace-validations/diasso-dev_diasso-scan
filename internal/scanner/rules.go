@@ -48,15 +48,19 @@ type provider struct {
 // 41 = v0.5.36,
 // 42 = v0.5.37,
 // 43 = v0.5.38,
-// 44 = v0.5.39
+// 44 = v0.5.39,
+// 45 = v0.5.40,
+// 46 = v0.5.41,
+// 47 = v0.5.42,
+// 48 = v0.5.43
 // (inventories before v0.2.0 carry no version).
-const RulesVersion = 44
+const RulesVersion = 48
 
 // ponytail: a static table, not a plugin system. Adding a vendor = one entry
 // here (+ a model family below if it has proprietary model ids).
 var providers = []provider{
 	{ID: "openai", Name: "OpenAI", Kind: "llm",
-		Py:    []string{"openai", "langchain_openai", "llama_index.llms.openai", "llama_index.embeddings.openai"},
+		Py:    []string{"openai", "langchain_openai", "llama_index.llms.openai", "llama_index.embeddings.openai", "livekit.plugins.openai"},
 		NPM:   []string{"openai", "@langchain/openai", "@ai-sdk/openai", "@tanstack/ai-openai"},
 		Go:    []string{"github.com/openai/openai-go", "github.com/sashabaranov/go-openai", "github.com/tmc/langchaingo/llms/openai", "charm.land/fantasy/providers/openai"},
 		Env:   []string{"OPENAI_API_KEY", "OPENAI_ORG_ID", "OPENAI_ORGANIZATION", "OPENAI_PROJECT_ID"},
@@ -115,6 +119,7 @@ var providers = []provider{
 		Go:    []string{"github.com/oracle/oci-go-sdk/v65/generativeaiinference"},
 		Hosts: []string{`inference\.generativeai\.([a-z]{2}-[a-z]+-\d)\.oci\.oraclecloud\.com`},
 		Calls: []string{`\bChatOCIGenAI\(`, `\bOCIGenAI(?:Embeddings)?\(`, `\b(?:Async)?GenerativeAiInferenceClient(?:\(|\.builder\()`}},
+	{ID: "transcribe", Name: "Amazon Transcribe", Kind: "llm", NPM: []string{"@aws-sdk/client-transcribe", "@aws-sdk/client-transcribe-streaming"}, Calls: []string{`\bclient\(\s*(?:service_name\s*=\s*)?["']transcribe["']`}},
 	{ID: "cohere", Name: "Cohere", Kind: "llm",
 		Py: []string{"cohere", "langchain_cohere", "llama_index.postprocessor.cohere_rerank"}, NPM: []string{"cohere-ai", "@langchain/cohere", "@ai-sdk/cohere"},
 		Go: []string{"github.com/cohere-ai/cohere-go"}, Env: []string{"COHERE_API_KEY", "CO_API_KEY"},
@@ -123,6 +128,8 @@ var providers = []provider{
 		Py: []string{"mistralai", "langchain_mistralai"}, NPM: []string{"@mistralai/mistralai", "@langchain/mistralai", "@ai-sdk/mistral"},
 		Go:  []string{"github.com/tmc/langchaingo/llms/mistral"},
 		Env: []string{"MISTRAL_API_KEY"}, Hosts: []string{`(?:api(?:\.(eu|us))?|codestral)\.mistral\.ai`}, Calls: []string{`\bChatMistralAI\(`, `\bMistral\.new\(`, skConnector("Mistral")}},
+	{ID: "supermemory", Name: "Supermemory", Kind: "llm", Py: []string{"supermemory"}, NPM: []string{"supermemory"}, Env: []string{"SUPERMEMORY_API_KEY"}, Hosts: []string{`api\.supermemory\.ai`}, Note: "Can be self-hosted: a subprocessor only if you use Supermemory's hosted API."},
+	{ID: "wavespeed", Name: "WaveSpeedAI", Kind: "llm", Py: []string{"wavespeed"}, NPM: []string{"wavespeed"}, Env: []string{"WAVESPEED_API_KEY"}, Hosts: []string{`api\.wavespeed\.ai`}},
 	{ID: "groq", Name: "Groq", Kind: "llm",
 		Py: []string{"groq", "langchain_groq"}, NPM: []string{"groq-sdk", "@langchain/groq", "@ai-sdk/groq", "@tanstack/ai-groq"},
 		Env: []string{"GROQ_API_KEY"}, Hosts: []string{`api\.groq\.com`}, Calls: []string{`\bChatGroq\(`, `\bGroq::Client\.new\b`}},
@@ -164,6 +171,7 @@ var providers = []provider{
 		Env: []string{"PERPLEXITY_API_KEY", "PPLX_API_KEY"}, Hosts: []string{`api\.perplexity\.ai`},
 		Calls: []string{`\bChatPerplexity\(`}},
 	{ID: "reducto", Name: "Reducto", Kind: "llm", Py: []string{"reducto"}, Pip: []string{"reductoai"}, NPM: []string{"reductoai"}, Env: []string{"REDUCTO_API_KEY"}, Hosts: []string{`platform\.reducto\.ai`}},
+	{ID: "landingai", Name: "LandingAI", Kind: "llm", Py: []string{"landingai_ade"}, Pip: []string{"landingai-ade"}, NPM: []string{"landingai-ade"}, Env: []string{"VISION_AGENT_API_KEY"}, Hosts: []string{`api\.(?:va|ade)\.(?:eu-west-1\.)?landing\.ai`}},
 	{ID: "voyage", Name: "Voyage AI", Kind: "llm",
 		Py: []string{"voyageai", "langchain_voyageai"}, NPM: []string{"voyageai", "@ai-sdk/voyage", "voyage-ai-provider"}, Env: []string{"VOYAGE_API_KEY"}, Hosts: []string{`api\.voyageai\.com`}},
 	// OpenAI-compatible hosts: an OpenAI / Anthropic SDK pointed at one of these
@@ -186,6 +194,7 @@ var providers = []provider{
 	{ID: "hyperbolic", Name: "Hyperbolic", Kind: "llm", Env: []string{"HYPERBOLIC_API_KEY"}, Hosts: []string{`api\.hyperbolic\.(?:xyz|ai)`}},
 	{ID: "baseten", Name: "Baseten", Kind: "llm", Env: []string{"BASETEN_API_KEY"}, Hosts: []string{`inference\.baseten\.co`}},
 	{ID: "upstage", Name: "Upstage", Kind: "llm", Env: []string{"UPSTAGE_API_KEY"}, Hosts: []string{`api\.upstage\.ai`}},
+	{ID: "extend", Name: "Extend", Kind: "llm", Py: []string{"extend_ai"}, Pip: []string{"extend-ai"}, NPM: []string{"extend-ai"}, Env: []string{"EXTEND_API_KEY"}, Hosts: []string{`api\.(?:eu1\.)?extend\.ai`, `api\.us2\.extend\.app`}},
 	{ID: "aimlapi", Name: "AI/ML API", Kind: "llm", Env: []string{"AIMLAPI_API_KEY"}, Hosts: []string{`api\.aimlapi\.com`}},
 	{ID: "atlascloud", Name: "Atlas Cloud", Kind: "llm", Env: []string{"ATLASCLOUD_API_KEY"}, Hosts: []string{`api\.atlascloud\.ai`}},
 	{ID: "avian", Name: "Avian", Kind: "llm", Env: []string{"AVIAN_API_KEY"}, Hosts: []string{`api\.avian\.io`}},
@@ -208,6 +217,7 @@ var providers = []provider{
 		Calls: []string{`\bcreateTypeSafeAi\(`}},
 	// Speech, document parsing and agent memory services: they receive audio,
 	// documents or conversations.
+	{ID: "soniox", Name: "Soniox", Kind: "llm", Py: []string{"soniox"}, NPM: []string{"@soniox/node"}, Env: []string{"SONIOX_API_KEY"}, Hosts: []string{`(?:api|stt-rt|tts-rt|interactions-rt)(?:\.(?:eu|jp|in))?\.soniox\.com`}},
 	{ID: "assemblyai", Name: "AssemblyAI", Kind: "llm", Calls: []string{`\bAssemblyAIAudioTranscriptLoader\(`, `\bAudioTranscriptLoader\(`}, Go: []string{"github.com/AssemblyAI/assemblyai-go-sdk"}, Py: []string{"assemblyai", "assemblyai_haystack", "llama_index.readers.assemblyai"}, NPM: []string{"assemblyai", "@ai-sdk/assemblyai"}, Env: []string{"ASSEMBLYAI_API_KEY"},
 		Hosts: []string{`api\.(?:(eu)\.)?assemblyai\.com`, `(?:llmgw|tts)\.(us|eu)\.assemblyai\.com`}},
 	{ID: "deepgram", Name: "Deepgram", Kind: "llm", Go: []string{"github.com/deepgram/deepgram-go-sdk"}, Py: []string{"deepgram"}, Pip: []string{"deepgram-sdk"}, NPM: []string{"@deepgram/sdk", "@ai-sdk/deepgram"},
@@ -219,6 +229,8 @@ var providers = []provider{
 		Note: "Hosted document parsing: receives the files you send. The open-source library runs locally."},
 	{ID: "zep", Name: "Zep Cloud (agent memory)", Kind: "llm", Go: []string{"github.com/getzep/zep-go"}, Py: []string{"zep_cloud"}, NPM: []string{"@getzep/zep-cloud"}, Env: []string{"ZEP_API_KEY"},
 		Hosts: []string{`api\.getzep\.com`}, Note: "Agent memory: stores conversations and facts extracted from them."},
+	{ID: "letta", Name: "Letta", Kind: "llm", Py: []string{"letta_client"}, NPM: []string{"@letta-ai/letta-client", "@letta-ai/letta-agent-sdk"},
+		Env: []string{"LETTA_API_KEY"}, Hosts: []string{`api\.letta\.com`}, Note: "Letta can be self-hosted. Only Letta Cloud is a subprocessor."},
 	// mem0's local Memory() runs on your own LLM and store; only the hosted MemoryClient sends data to Mem0.
 	{ID: "mem0", Name: "Mem0 Platform (agent memory)", Kind: "llm", NPM: []string{"mem0ai", "@mem0/vercel-ai-provider"}, Env: []string{"MEM0_API_KEY"},
 		Hosts: []string{`api\.mem0\.ai`}, Calls: []string{`\b(?:Async)?MemoryClient\(`, `\bMem0Memory\.from_client\(`}, Note: "Agent memory: stores conversations and facts extracted from them."},
@@ -295,6 +307,7 @@ var providers = []provider{
 		Env: []string{"CARTESIA_API_KEY"}, Hosts: []string{`api\.cartesia\.ai`}, Calls: []string{`\b(?:Async)?Cartesia\(`}},
 	{ID: "runway", Name: "Runway", Kind: "llm", Py: []string{"runwayml"}, NPM: []string{"@runwayml/sdk"},
 		Env: []string{"RUNWAYML_API_SECRET"}, Hosts: []string{`api\.dev\.runwayml\.com`}, Calls: []string{`\b(?:Async)?RunwayML\(`}},
+	{ID: "luma", Name: "Luma", Kind: "llm", Py: []string{"luma_agents", "lumaai"}, Pip: []string{"luma-agents"}, NPM: []string{"luma-agents", "lumaai", "@ai-sdk/luma"}, Env: []string{"LUMA_AGENTS_API_KEY", "LUMAAI_API_KEY"}, Hosts: []string{`(?:agents|api)\.lumalabs\.ai`}},
 	{ID: "writer", Name: "Writer", Kind: "llm", Py: []string{"writerai"}, Pip: []string{"writer-sdk"}, NPM: []string{"writer-sdk"},
 		Env: []string{"WRITER_API_KEY"}, Hosts: []string{`api\.writer\.com`}},
 	{ID: "sarvam", Name: "Sarvam AI", Kind: "llm", Py: []string{"sarvamai"}, NPM: []string{"sarvamai"},
@@ -302,6 +315,7 @@ var providers = []provider{
 	{ID: "retell", Name: "Retell AI", Kind: "llm", Py: []string{"retell"}, Pip: []string{"retell-sdk"}, NPM: []string{"retell-sdk"}, Env: []string{"RETELL_API_KEY"}, Hosts: []string{`api\.retellai\.com`}},
 	{ID: "elevenlabs", Name: "ElevenLabs", Kind: "llm", Go: []string{"github.com/elevenlabs/elevenlabs-go"}, Py: []string{"elevenlabs", "llama_index.tools.elevenlabs"}, NPM: []string{"elevenlabs", "@elevenlabs/elevenlabs-js", "@ai-sdk/elevenlabs", "@elevenlabs/client"},
 		Env: []string{"ELEVENLABS_API_KEY", "ELEVEN_API_KEY"}, Hosts: []string{`api\.(?:(eu|us)\.residency\.)?elevenlabs\.io`}, Calls: []string{`\b(?:Async)?ElevenLabs\(`}},
+	{ID: "speechify", Name: "Speechify", Kind: "llm", Py: []string{"speechify"}, Pip: []string{"speechify-api"}, NPM: []string{"@speechify/api"}, Env: []string{"SPEECHIFY_API_KEY"}, Hosts: []string{`api\.speechify\.ai`}},
 	// Web search and page-reading APIs an AI feature calls as tools: they receive
 	// model-written queries and page addresses (dry-run 2: Khoj research mode).
 	{ID: "serper", Name: "Serper (Google search API)", Kind: "web",
@@ -339,6 +353,7 @@ var providers = []provider{
 	{ID: "linkup", Name: "Linkup (search API)", Kind: "web", Py: []string{"linkup", "langchain_linkup", "llama_index.tools.linkup_research"}, Pip: []string{"linkup-sdk"}, NPM: []string{"linkup-sdk", "linkup-ai-sdk"},
 		Env: []string{"LINKUP_API_KEY"}, Hosts: []string{`api\.linkup\.so`}},
 	{ID: "steel", Name: "Steel", Kind: "web", Py: []string{"steel.Steel", "steel.AsyncSteel"}, Pip: []string{"steel-sdk"}, NPM: []string{"steel-sdk"}, Env: []string{"STEEL_API_KEY"}, Hosts: []string{`api\.steel\.dev`}, Calls: []string{`\bsteel\.(?:Async)?Steel\(`}},
+	{ID: "browser-use", Name: "Browser Use Cloud", Kind: "llm", Py: []string{"browser_use_sdk"}, NPM: []string{"browser-use-sdk"}, Env: []string{"BROWSER_USE_API_KEY"}, Hosts: []string{`api(?:\.eu)?\.browser-use\.com`}},
 	{ID: "browserbase", Name: "Browserbase", Kind: "web", NPM: []string{"@browserbasehq/sdk"}, Py: []string{"browserbase"}, Env: []string{"BROWSERBASE_API_KEY"}, Hosts: []string{`api\.browserbase\.com`, `connect\.browserbase\.com`}},
 	{ID: "parallel", Name: "Parallel (web search API)", Kind: "web", Pip: []string{"parallel-web"}, Py: []string{"langchain_parallel"}, NPM: []string{"@ai-sdk/parallel", "parallel-web", "@parallel-web/ai-sdk-tools", "@parallel-web/langchain"}, Env: []string{"PARALLEL_API_KEY"}, Hosts: []string{`(?:api|mcp)\.parallel\.ai`}},
 	{ID: "you", Name: "You.com Search API", Kind: "web", NPM: []string{"@youdotcom-oss/ai-sdk-plugin"}, Py: []string{"youdotcom", "llama_index.retrievers.you"}, Env: []string{"YDC_API_KEY"}, Hosts: []string{`(?:api\.)?ydc-index\.io`, `(?:chat-)?api\.you\.com`},
@@ -380,6 +395,7 @@ var providers = []provider{
 	{ID: "google-translate", Name: "Google Cloud Translation", Kind: "llm", // v3's own host is in pathVendors: translate.googleapis.com also serves the free web widget
 		Py: []string{"google.cloud.translate", "google.cloud.translate_v2", "google.cloud.translate_v3", "google.cloud.translate_v3beta1"}, NPM: []string{"@google-cloud/translate"}, Go: []string{"cloud.google.com/go/translate"},
 		Hosts: []string{`translation\.googleapis\.com`}, Calls: []string{`\bTranslationServiceClient\(`}},
+	{ID: "deepl", Name: "DeepL", Kind: "llm", Py: []string{"deepl"}, NPM: []string{"deepl-node"}, Env: []string{"DEEPL_AUTH_KEY"}, Hosts: []string{`api(?:-free)?\.deepl\.com`}},
 	{ID: "google-documentai", Name: "Google Document AI", Kind: "llm",
 		Py: []string{"google.cloud.documentai", "google.cloud.documentai_v1", "google.cloud.documentai_v1beta3"}, NPM: []string{"@google-cloud/documentai"}, Go: []string{"cloud.google.com/go/documentai"},
 		Hosts: []string{`(?:(?:x0tmpl|([a-z]+(?:-[a-z]+\d+)?))-)?documentai\.googleapis\.com`, `documentai\.(?:x0tmpl|([a-z0-9-]+))\.rep\.googleapis\.com`}, Calls: []string{`\bDocumentProcessorServiceClient\(`}},
@@ -403,6 +419,7 @@ var providers = []provider{
 	// prompt to it) and E2B sandboxes, where agents run on customer data (Lightdash).
 	{ID: "cursor", Name: "Cursor (Background Agents API)", Kind: "llm", Env: []string{"CURSOR_API_KEY"}, Hosts: []string{`api\.cursor\.com`}, Web: []string{`(?:www\.)?cursor\.com`}},
 	{ID: "composio", Name: "Composio", Kind: "llm", Py: []string{"composio"}, NPM: []string{"@composio/core"}, Env: []string{"COMPOSIO_API_KEY"}, Hosts: []string{`backend\.composio\.dev`}},
+	{ID: "manus", Name: "Manus", Kind: "llm", Env: []string{"MANUS_API_KEY"}, Hosts: []string{`api\.manus\.(?:ai|im)`}},
 	{ID: "e2b", Name: "E2B (agent sandboxes)", Kind: "sandbox", Py: []string{"e2b", "e2b_code_interpreter"}, Pip: []string{"e2b", "e2b-code-interpreter"},
 		NPM: []string{"e2b", "@e2b/code-interpreter"}, Env: []string{"E2B_API_KEY"}, Hosts: []string{`api\.e2b\.(?:app|dev)`}},
 	// Field test 1219: Daytona sandboxes (Traceroot runs its RCA agent's

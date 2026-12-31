@@ -82,16 +82,19 @@ var shutdownVendors = map[string]struct {
 		{"2024-12-06", "", "gpt-4-vision-preview gpt-4-1106-vision-preview", false},
 		{"2024-09-13", "", "gpt-3.5-turbo-0613 gpt-3.5-turbo-16k-0613 gpt-3.5-turbo-0301", false},
 	}},
+	// The page lists the dated ids. Their aliases (-latest, -4-0, claude-opus-4-1) are in Anthropic's own SDKs with the same
+	// dates: DEPRECATED_MODELS in anthropic-sdk-python v0.115.0, and for claude-3-opus-latest message.go in anthropic-sdk-go
+	// v1.19.0. claude-3-5-sonnet-latest has no date in either, so it is left out.
 	"anthropic": {"Anthropic", "Claude API", "https://platform.claude.com/docs/en/about-claude/model-deprecations", []shutdownRow{
 		{"2027-01-22", "claude-opus-5-6 or claude-opus-5-5", "claude-opus-4-5 claude-opus-4-5-20251101", false},
 		{"2026-11-30", "claude-sonnet-5-6", "claude-sonnet-4-5 claude-sonnet-4-5-20250929", false},
-		{"2026-08-05", "claude-opus-4-8", "claude-opus-4-1-20250805", false},
-		{"2026-06-15", "claude-sonnet-5-5", "claude-sonnet-4-20250514", false},
-		{"2026-06-15", "claude-opus-4-8", "claude-opus-4-20250514", false},
+		{"2026-08-05", "claude-opus-4-8", "claude-opus-4-1 claude-opus-4-1-20250805", false},
+		{"2026-06-15", "claude-sonnet-5-5", "claude-sonnet-4-0 claude-sonnet-4-20250514", false},
+		{"2026-06-15", "claude-opus-4-8", "claude-opus-4-0 claude-opus-4-20250514", false},
 		{"2026-04-20", "claude-haiku-4-5-20251001", "claude-3-haiku-20240307", false},
-		{"2026-02-19", "claude-haiku-4-5-20251001", "claude-3-5-haiku-20241022", false},
-		{"2026-02-19", "claude-sonnet-5-5", "claude-3-7-sonnet-20250219", false},
-		{"2026-01-05", "claude-opus-4-8", "claude-3-opus-20240229", false},
+		{"2026-02-19", "claude-haiku-4-5-20251001", "claude-3-5-haiku-latest claude-3-5-haiku-20241022", false},
+		{"2026-02-19", "claude-sonnet-5-5", "claude-3-7-sonnet-latest claude-3-7-sonnet-20250219", false},
+		{"2026-01-05", "claude-opus-4-8", "claude-3-opus-latest claude-3-opus-20240229", false},
 		{"2025-10-28", "claude-sonnet-5-5", "claude-3-5-sonnet-20240620 claude-3-5-sonnet-20241022", false},
 		{"2025-07-21", "claude-opus-4-8", "claude-2.0 claude-2.1", false},
 		{"2025-07-21", "claude-sonnet-5-5", "claude-3-sonnet-20240229", false},
@@ -168,8 +171,12 @@ var shutdownVendors = map[string]struct {
 		{"2025-11-12", "gemini-omni-1.2-flash", "veo-3.0-generate-preview veo-3.0-fast-generate-preview", false},
 		{"2025-11-10", "gemini-nano-banana-3", "imagen-3.0-generate-002", false},
 		{"2025-10-30", "gemini-embedding-2", "gemini-embedding-exp gemini-embedding-exp-03-07 embedding-001 embedding-gecko-001", false},
+		{"2025-09-29", "", "gemini-1.5-pro gemini-1.5-flash gemini-1.5-flash-8b", false}, // on geminiChangelog; it does not name the -latest, -001 and -002 ids
 	}},
 }
+
+// geminiChangelog dates the Gemini 1.5 models (entry of 2025-09-29), which the deprecations page no longer lists.
+const geminiChangelog = "https://ai.google.dev/gemini-api/docs/changelog"
 
 // stoppingModels: every id in the table -> its model family, so the scanner reads the ones the patterns in families do not know.
 var stoppingModels = func() map[string]string {
@@ -206,6 +213,9 @@ func shutdowns(provider string, models []string) []Shutdown {
 		if s.Models == nil {
 			continue
 		}
+		if strings.HasPrefix(r.models, "gemini-1.5-") {
+			s.Source = geminiChangelog
+		}
 		what, passed, early := strings.Join(s.Models, ", ")+" on the "+v.api, now().UTC().Format(time.DateOnly) > r.date, provider == "google-gemini"
 		switch {
 		case r.rerouted:
@@ -227,7 +237,7 @@ func shutdowns(provider string, models []string) []Shutdown {
 				s.Text += " Old calls may go to that one."
 			}
 		}
-		s.Text += fmt.Sprintf(" Source: %s (read %s).", v.source, shutdownsRead)
+		s.Text += fmt.Sprintf(" Source: %s (read %s).", s.Source, shutdownsRead)
 		out = append(out, s)
 	}
 	return out

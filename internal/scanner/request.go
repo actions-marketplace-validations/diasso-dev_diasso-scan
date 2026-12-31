@@ -117,6 +117,9 @@ func requestCall(pre, name string) bool {
 		return true
 	}
 	chain := callChain(pre)
+	if jvmRequest(name, chain) || csRequest(name, chain) {
+		return true
+	}
 	if len(chain) == 0 {
 		return false
 	}
@@ -135,7 +138,7 @@ func requestCall(pre, name string) bool {
 		return false
 	}
 	for _, c := range chain {
-		if reqRecvRe.MatchString(c.name) || c.call && c.name == "R" { // resty: c.R().Post(url)
+		if reqRecvRe.MatchString(strings.TrimPrefix(c.name, "$")) || c.call && c.name == "R" { // resty: c.R().Post(url)
 			return true
 		}
 		if !(c.call || c.name == "new" || c.name == "await") || !chainStepRe.MatchString(c.name) && c.name != "await" {
