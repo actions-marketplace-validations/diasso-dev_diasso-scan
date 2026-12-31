@@ -380,6 +380,8 @@ var providers = []provider{
 	{ID: "apify", Name: "Apify", Kind: "web", Py: []string{"apify_client", "llama_index.readers.apify"}, NPM: []string{"apify-client"}, Env: []string{"APIFY_API_TOKEN", "APIFY_TOKEN"},
 		Hosts: []string{`(?:api|mcp)\.apify\.com`}, Calls: []string{`\bApifyWrapper\(`, `\bApifyDatasetLoader\(`}},
 	{ID: "olostep", Name: "Olostep (scrape API)", Kind: "web", Go: []string{"github.com/olostep-api/olostep-go"}, NPM: []string{"olostep", "@olostep/ai-sdk"}, Py: []string{"olostep", "langchain_olostep"}, Env: []string{"OLOSTEP_API_KEY"}, Hosts: []string{`(?:api|agent)\.olostep\.com`}}, // agent.: khoj's default (#42)
+	{ID: "scrapfly", Name: "Scrapfly (scrape + LLM extraction)", Kind: "web", Py: []string{"scrapfly"}, Pip: []string{"scrapfly-sdk"}, NPM: []string{"scrapfly-sdk"}, Env: []string{"SCRAPFLY_API_KEY", "SCRAPFLY_KEY"}, Hosts: []string{`api\.scrapfly\.io`}, Calls: []string{`\b(?:Async)?ScrapflyClient\(`},
+		Note: "Scrapes pages; the extract endpoint can also answer an LLM prompt about the page (extraction_prompt)."},
 	{ID: "anysearch", Name: "AnySearch (search API)", Kind: "web", Env: []string{"ANYSEARCH_API_KEY"}, Hosts: []string{`api\.anysearch\.com`}},
 	{ID: "context-dev", Name: "Context.dev (search API)", Kind: "web", Env: []string{"CONTEXT_DEV_API_KEY"}, Hosts: []string{`api\.context\.dev`}},
 	{ID: "outcrawl", Name: "Outcrawl (search and scrape API)", Kind: "web", Env: []string{"OUTCRAWL_API_KEY"}, Hosts: []string{`api\.outcrawl\.ai`}},
