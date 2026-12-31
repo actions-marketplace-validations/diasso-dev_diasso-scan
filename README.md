@@ -166,7 +166,7 @@ To send the results to Drata from CI, see [docs/drata.md](docs/drata.md). More i
 
 ## Claude Code, Gemini CLI, Cursor and other agents (MCP)
 
-`diasso-scan mcp` runs the scanner as an MCP server, so you can ask your agent "which AI vendors does this repo send data to?" and it answers from the scan, with file and line. The tools are `scan_ai_vendors`, `ai_subprocessor_table` and `ai_questionnaire_draft`. The server is read-only and stays inside the folders you allow.
+`diasso-scan mcp` runs the scanner as an MCP server, so you can ask your agent "which AI vendors does this repo send data to?" and it answers from the scan, with file and line. The tools are `scan_ai_vendors`, `ai_subprocessor_table`, `ai_questionnaire_draft` and `ai_bom`. The server is read-only and stays inside the folders you allow.
 
 Claude Code:
 
