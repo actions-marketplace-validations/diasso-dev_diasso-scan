@@ -419,6 +419,7 @@ var providers = []provider{
 	// prompt to it) and E2B sandboxes, where agents run on customer data (Lightdash).
 	{ID: "cursor", Name: "Cursor (Background Agents API)", Kind: "llm", Env: []string{"CURSOR_API_KEY"}, Hosts: []string{`api\.cursor\.com`}, Web: []string{`(?:www\.)?cursor\.com`}},
 	{ID: "composio", Name: "Composio", Kind: "llm", Py: []string{"composio"}, NPM: []string{"@composio/core"}, Env: []string{"COMPOSIO_API_KEY"}, Hosts: []string{`backend\.composio\.dev`}},
+	{ID: "manus", Name: "Manus", Kind: "llm", Env: []string{"MANUS_API_KEY"}, Hosts: []string{`api\.manus\.(?:ai|im)`}},
 	{ID: "e2b", Name: "E2B (agent sandboxes)", Kind: "sandbox", Py: []string{"e2b", "e2b_code_interpreter"}, Pip: []string{"e2b", "e2b-code-interpreter"},
 		NPM: []string{"e2b", "@e2b/code-interpreter"}, Env: []string{"E2B_API_KEY"}, Hosts: []string{`api\.e2b\.(?:app|dev)`}},
 	// Field test 1219: Daytona sandboxes (Traceroot runs its RCA agent's
